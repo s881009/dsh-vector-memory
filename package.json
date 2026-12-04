@@ -1,0 +1,42 @@
+{
+  "name": "dsh-vector-memory",
+  "version": "0.2.0",
+  "description": "向量记忆：给角色按工作区或角色区分的长期语义记忆，复用本地 embedding 端点。",
+  "type": "module",
+  "main": "index.js",
+  "icon": "assets/icon.svg",
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "vector", "memory", "embedding", "semantic"],
+  "license": "MIT",
+  "homepage": "https://github.com/dsh-vector-memory#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/dsh-vector-memory#readme" },
+  "bugs": { "url": "https://github.com/dsh-vector-memory/issues" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "assets",
+    "locale",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "engines": { "node": ">=20", "dsh": ">=0.2.0" }
+}
