@@ -12,7 +12,7 @@
  *
  * 调用 Host 半端的 /api/vector-memory/* 接口。
  *
- * 2026-12-04 · 瑶光
+ * 2026-12-04
  */
 
 window.__ModuleLoader__.load({

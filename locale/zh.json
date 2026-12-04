@@ -11,7 +11,7 @@
   "label.embeddingModel": "Embedding 模型名",
   "label.dataDir": "记忆数据目录",
   "label.allocation": "记忆按什么区分",
-  "allocation.role": "按角色（瑶光、琳琅等各自一份记忆）",
+  "allocation.role": "按角色（每个角色各自一份记忆）",
   "allocation.workspace": "按工作区（同一工作区共享一份记忆）",
   "label.topK": "每轮检索条数",
   "label.threshold": "相似度阈值",

@@ -20,7 +20,7 @@
  *    "topK": 5, "threshold": 0.5, "maxCharsPerHit": 1200, "maxMemories": 5000
  *  }
  *
- * 2026-12-04 · 瑶光
+ * 2026-12-04
  */
 
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync, statSync } from 'node:fs'
@@ -155,9 +155,8 @@ export function apply(ctx, config = {}) {
       const agents = readJson(agentsFile, {})
       const list = Array.isArray(agents?.agents) ? agents.agents : []
       const hit = list.find(a => a?.id === agentId)
-      const name = hit?.name || ''
-      const nameMap = { '瑶光': 'yaoguang', '琳琅': 'linlang', '香菱': 'xiangling', '大肥鱼': 'dafeiyu', '云汐': 'yunxi' }
-      const rid = nameMap[name]
+      // 使用 agent 的 id 作为 role key（用户在配置里写 role 时应与 agent id 一致）
+      const rid = hit?.id
       if (rid && roles.includes(rid)) return rid
     }
     return ''
@@ -432,6 +431,33 @@ export function apply(ctx, config = {}) {
       if (req.method === 'POST' && path === '/api/vector-memory/reindex') {
         const result = reindex()
         return send(200, { ok: true, ...result })
+      }
+      if (req.method === 'GET' && path === '/api/vector-memory/probe') {
+        const cands = [
+          { name: '配置的 endpoint', url: endpoint },
+          { name: 'Ollama', url: 'http://127.0.0.1:11434/api/tags' },
+          { name: 'llama.cpp (8080)', url: 'http://127.0.0.1:8080/health' },
+          { name: 'llama.cpp (8000)', url: 'http://127.0.0.1:8000/health' },
+        ]
+        const results = await Promise.all(cands.map(async (c) => {
+          try {
+            const r = await fetch(c.url, { method: 'GET', signal: AbortSignal.timeout(3000) })
+            return { name: c.name, url: c.url, ok: r.ok || r.status === 405, status: r.status }
+          } catch (e) {
+            return { name: c.name, url: c.url, ok: false, status: 0, message: String(e?.message || e) }
+          }
+        }))
+        return send(200, { ok: true, results })
+      }
+      if (req.method === 'POST' && path === '/api/vector-memory/feedback') {
+        const body = await readBody(req)
+        const msg = text(body.message || body.text || '')
+        if (!msg) return send(400, { ok: false, message: '反馈内容不能为空' })
+        const entry = { ts: Date.now(), message: msg, scope: text(body.scope || ''), email: text(body.email || '') }
+        const feedbackFile = join(dataDir, 'feedback.jsonl')
+        mkdirSync(dirname(feedbackFile), { recursive: true })
+        appendFileSync(feedbackFile, JSON.stringify(entry) + '\n')
+        return send(200, { ok: true, message: '感谢反馈，已收到' })
       }
       if (req.method === 'POST' && path === '/api/vector-memory/test-endpoint') {
         const body = await readBody(req)

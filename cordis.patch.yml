@@ -8,11 +8,11 @@
         dataDir: "/vol1/@appshare/Harness/.dsh/agent-memory/vector-memory"
         allocation: "workspace"   # role | workspace（无角色卡插件时默认按工作区）
         rules:
-          - dir: "/vol1/@appshare/Harness/re0"
-            role: "yaoguang"
-          - dir: "/vol1/@appshare/Harness/琳琅"
-            role: "linlang"
-        roles: ["yaoguang", "linlang"]
+          - dir: "/path/to/workspace1"
+            role: "role1"
+          - dir: "/path/to/workspace2"
+            role: "role2"
+        roles: ["role1", "role2"]
         topK: 5
         threshold: 0.5
         maxCharsPerHit: 1200
