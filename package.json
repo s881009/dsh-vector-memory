@@ -1,6 +1,6 @@
 {
   "name": "dsh-vector-memory",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "向量记忆：给角色按工作区或角色区分的长期语义记忆，复用本地 embedding 端点。",
   "type": "module",
   "main": "index.js",

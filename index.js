@@ -120,12 +120,36 @@ export function apply(ctx, config = {}) {
     try { ctx.logger?.info?.(`[vector-memory] ${line}`) } catch {}
   }
 
-  const cfgEntry = ctx.fiber?.entry
   const editor = ctx.get('configEditor')
+  // ctx.fiber.entry 在 injector 服务里不一定是本插件的条目；用 loader 树按插件名反查，
+  // 保证「保存设置」能写回 profile/cordis.patch.yml，而不是只在内存里生效。
+  function findCfgEntry() {
+    try {
+      const direct = ctx.fiber?.entry
+      if (direct && direct.config && typeof direct.config === 'object') return direct
+      const loader = ctx.loader
+      const tree = loader?.tree || loader?.root
+      const stack = tree ? [tree] : []
+      while (stack.length) {
+        const node = stack.pop()
+        if (!node) continue
+        const opts = node.options || node.entry?.options || {}
+        const id = opts.id || node.id || ''
+        if (id === 'dsh-vector-memory' || (opts.name && String(opts.name).includes('vector-memory'))) {
+          return node.entry || node
+        }
+        if (node.children) for (const c of node.children) stack.push(c)
+        if (node.entries) for (const c of node.entries) stack.push(c)
+      }
+    } catch {}
+    return direct || undefined
+  }
+  const cfgEntry = findCfgEntry()
   const canPersist = cfgEntry !== undefined && typeof editor?.edit === 'function'
 
-  /** 当前生效配置副本 */
+  /** 当前生效配置副本：enabled 只在配置里，关掉时仍需保留用户设置 */
   let cfg = { ...config }
+  function enabledNow() { return cfg.enabled !== false }
 
   /** 保存配置到 profile，apply 会被重新调用 */
   async function saveCfg(patch) {
@@ -245,24 +269,35 @@ export function apply(ctx, config = {}) {
   }
 
   /** 状态概览 */
-  function status() {
+  function scanExistingScopes() {
     const scopes = new Set()
+    // 配置里声明的 scope（可能是占位符 role1/role2，也可能是真实角色）
     for (const r of roles) scopes.add(r)
     for (const r of rules) scopes.add(r.role)
+    // 🔴 关键：还要扫描数据目录里真实存在的 .jsonl。
+    // 否则导入到「linlang」/「ws:琳琅」这类配置未声明的 scope 后，
+    // 状态页永远看不到、导出也带不出来 —— 主人说的「导入没效果」就是这个。
+    try {
+      for (const f of readdirSync(dataDir)) {
+        if (f.endsWith('.jsonl')) scopes.add(f.slice(0, -6))
+      }
+    } catch {}
+    return scopes
+  }
+
+  function status() {
     const list = []
-    for (const scope of scopes) {
+    for (const scope of scanExistingScopes()) {
       const file = memFileFor(scope)
       const mems = loadMemories(file)
       list.push({ scope, file, count: mems.length, bytes: fileBytes(file), exists: existsSync(file) })
     }
-    return { allocation, endpoint, model, dataDir, scopes: list }
+    return { ok: true, enabled: enabledNow(), allocation, endpoint, model, dataDir, scopes: list }
   }
 
   /** 导出全部记忆为一个 JSON 对象 */
   function exportAll() {
-    const scopes = new Set()
-    for (const r of roles) scopes.add(r)
-    for (const r of rules) scopes.add(r.role)
+    const scopes = scanExistingScopes()
     const out = {}
     for (const scope of scopes) {
       out[scope] = loadMemories(memFileFor(scope))
@@ -299,9 +334,7 @@ export function apply(ctx, config = {}) {
   /** 重建缓存（重新加载所有文件） */
   function reindex() {
     memCache.clear()
-    const scopes = new Set()
-    for (const r of roles) scopes.add(r)
-    for (const r of rules) scopes.add(r.role)
+    const scopes = scanExistingScopes()
     for (const scope of scopes) loadScopeMem(scope)
     return { scopes: scopes.size }
   }
@@ -312,6 +345,7 @@ export function apply(ctx, config = {}) {
   ctx.on('agent/pre-step', async (payload, next) => {
     const decision = await next()
     try {
+      if (!enabledNow()) return decision
       if (decision?.kind === 'reject') return decision
       const agent = payload?.agent
       const agentId = agent?.id || agent?.session?.id || 'unknown'
@@ -335,6 +369,7 @@ export function apply(ctx, config = {}) {
   /* ── assistant/message：存助手回复 ── */
   ctx.on('assistant/message', async (payload) => {
     try {
+      if (!enabledNow()) return
       const agent = payload?.agent
       const msg = payload?.message || payload
       const agentId = agent?.id || agent?.session?.id || 'unknown'
@@ -383,11 +418,10 @@ export function apply(ctx, config = {}) {
         if (typeof body.maxMemories === 'number') next.maxMemories = body.maxMemories
         if (canPersist) {
           await saveCfg(next)
-          cfg = next
-        } else {
-          cfg = next
         }
-        return send(200, { ok: true, config: cfg })
+        // 无论是否持久化，立即让本次运行生效（enabled 开关此前只存不用，就是漏了这一步）
+        cfg = next
+        return send(200, { ok: true, persisted: canPersist, config: cfg })
       }
       if (req.method === 'POST' && path === '/api/vector-memory/export') {
         return send(200, { ok: true, data: exportAll(), at: Date.now() })
@@ -448,16 +482,6 @@ export function apply(ctx, config = {}) {
           }
         }))
         return send(200, { ok: true, results })
-      }
-      if (req.method === 'POST' && path === '/api/vector-memory/feedback') {
-        const body = await readBody(req)
-        const msg = text(body.message || body.text || '')
-        if (!msg) return send(400, { ok: false, message: '反馈内容不能为空' })
-        const entry = { ts: Date.now(), message: msg, scope: text(body.scope || ''), email: text(body.email || '') }
-        const feedbackFile = join(dataDir, 'feedback.jsonl')
-        mkdirSync(dirname(feedbackFile), { recursive: true })
-        appendFileSync(feedbackFile, JSON.stringify(entry) + '\n')
-        return send(200, { ok: true, message: '感谢反馈，已收到' })
       }
       if (req.method === 'POST' && path === '/api/vector-memory/test-endpoint') {
         const body = await readBody(req)

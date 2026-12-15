@@ -65,6 +65,7 @@ window.__ModuleLoader__.load({
 
     function Panel() {
       const fileRef = React.useRef(null)
+
       const [st, setSt] = React.useState(null)
       const [cfg, setCfg] = React.useState(null)
       const [form, setForm] = React.useState(null)
@@ -115,7 +116,7 @@ window.__ModuleLoader__.load({
             setForm({ ...r.config })
             setDirty(false)
             setTestRes(null)
-            setMsg('设置已保存')
+            setMsg(r.persisted ? '设置已保存并写入配置' : '设置已生效，但当前环境不能写入配置（改后重启会还原）')
           } else {
             setMsg('保存失败：未返回配置')
           }
@@ -200,7 +201,8 @@ window.__ModuleLoader__.load({
       }
 
       const ok = st && st.ok
-      const scopes = ok ? st.scopes : []
+      const enabledOn = st && st.enabled !== false
+      const scopes = ok ? (st.scopes || []) : []
       const cur = form || cfg || {}
       const notSaved = isDirty()
 
@@ -216,6 +218,11 @@ window.__ModuleLoader__.load({
           '按角色或按工作区区分的长期语义记忆。每轮对话自动检索相关片段并注入系统提示词。')
       )
 
+      if (!enabledOn) {
+        children.push(h('div', { key: 'off', style: { ...box, background: 'rgba(255,160,0,.08)', borderColor: 'rgba(255,160,0,.35)' } },
+          h('p', { style: { margin: 0, fontSize: 13, opacity: 0.9 } },
+            '插件当前处于「关闭」状态：自动检索与记忆写入都停了。把上面的「启用插件」打开并保存即可。')))
+      }
       if (!ok) {
         children.push(h('div', { key: 'warn', style: { ...box, background: 'rgba(255,80,80,.08)', borderColor: 'rgba(255,80,80,.3)' } },
           h('p', { style: { margin: 0, fontSize: 13, opacity: 0.9 } },
@@ -416,6 +423,10 @@ window.__ModuleLoader__.load({
       if (msg) {
         children.push(h('p', { key: 'msg', style: { marginTop: 10, fontSize: 13, opacity: 0.8 } }, msg))
       }
+
+      const issueChildren = []
+      issueChildren.push(h('a', { key: 'issue-link', href: 'https://github.com/dsh-vector-memory/issues', target: '_blank', rel: 'noopener', style: { ...btnStyle(), textDecoration: 'none', color: 'inherit' } }, '在 GitHub 提交 Issue'))
+      children.push(h('div', { key: 'issue', style: { ...box, display: 'inline-block' } }, ...issueChildren))
 
       children.push(h('p', { key: 'footer', style: { opacity: 0.55, fontSize: 12, marginTop: 4 } },
         '数据都在配置的数据目录里，每个 scope 一份 JSONL 文件。'))
