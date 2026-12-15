@@ -292,7 +292,7 @@ export function apply(ctx, config = {}) {
       const mems = loadMemories(file)
       list.push({ scope, file, count: mems.length, bytes: fileBytes(file), exists: existsSync(file) })
     }
-    return { ok: true, enabled: enabledNow(), allocation, endpoint, model, dataDir, scopes: list }
+    return { ok: true, enabled: enabledNow(), allocation, endpoint, model, dataDir, config: cfg, scopes: list }
   }
 
   /** 导出全部记忆为一个 JSON 对象 */
@@ -416,6 +416,8 @@ export function apply(ctx, config = {}) {
         if (typeof body.threshold === 'number') next.threshold = body.threshold
         if (typeof body.maxCharsPerHit === 'number') next.maxCharsPerHit = body.maxCharsPerHit
         if (typeof body.maxMemories === 'number') next.maxMemories = body.maxMemories
+        // 换了数据目录，旧的 scope 缓存必须清掉，否则页面还读老目录的记忆
+        if (next.dataDir && next.dataDir !== cfg.dataDir) memCache.clear()
         if (canPersist) {
           await saveCfg(next)
         }
@@ -437,9 +439,6 @@ export function apply(ctx, config = {}) {
         const scope = form.scope || 'workspace'
         if (!file || !file.data) {
           return send(400, { ok: false, message: '未收到文件' })
-        }
-        if (!file.name.endsWith('.jsonl')) {
-          return send(400, { ok: false, message: '仅支持 .jsonl 文件' })
         }
         const text = file.data.toString('utf8')
         const lines = text.trim().split('\n').filter(l => l.length > 0)

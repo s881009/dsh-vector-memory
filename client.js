@@ -404,12 +404,12 @@ window.__ModuleLoader__.load({
               h('option', { value: 'yaoguang' }, 'yaoguang'),
               h('option', { value: 'linlang' }, 'linlang'),
             )),
-          h('button', { key: 'import', style: btnStyle(), disabled: Boolean(busy), onClick: chooseFile }, busy === 'import' ? '导入中…' : '选择 .jsonl 文件并导入'),
+          h('button', { key: 'import', style: btnStyle(), disabled: Boolean(busy), onClick: chooseFile }, busy === 'import' ? '导入中…' : '选择记忆文件导入'),
           h('input', {
             key: 'file-input',
             ref: fileRef,
             type: 'file',
-            accept: '.jsonl',
+            accept: '.jsonl,.json,.txt',
             style: { display: 'none' },
             onChange: (e) => { const f = e.target.files && e.target.files[0]; if (f) doImport(f) },
           })))
