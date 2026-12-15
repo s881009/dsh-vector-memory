@@ -124,8 +124,10 @@ export function apply(ctx, config = {}) {
   // ctx.fiber.entry 在 injector 服务里不一定是本插件的条目；用 loader 树按插件名反查，
   // 保证「保存设置」能写回 profile/cordis.patch.yml，而不是只在内存里生效。
   function findCfgEntry() {
+    // 🔴 2026-12-15：direct 必须在 try 外声明，否则 catch 后的 return 访问不到 → ReferenceError，插件 activate 失败
+    let direct
     try {
-      const direct = ctx.fiber?.entry
+      direct = ctx.fiber?.entry
       if (direct && direct.config && typeof direct.config === 'object') return direct
       const loader = ctx.loader
       const tree = loader?.tree || loader?.root
